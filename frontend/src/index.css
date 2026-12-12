@@ -1,0 +1,56 @@
+@import "tailwindcss";
+@import "@heroui/styles";
+
+@layer base {
+  html,
+  body {
+    overflow-x: clip;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+
+  h1, h2, h3, .font-display {
+    font-family: 'Fredoka', 'Plus Jakarta Sans', system-ui, sans-serif;
+  }
+
+  /* Prevent iOS Safari automatic page zoom when focusing form inputs on mobile */
+  @media (max-width: 640px) {
+    input,
+    select,
+    textarea {
+      font-size: 16px !important;
+    }
+  }
+}
+
+/* Keep Leaflet map layers below sticky mobile navigation headers */
+.leaflet-container {
+  z-index: 0 !important;
+}
+
+/* Playful celebratory background pattern */
+.wish-bg {
+  background-color: #fffbeb;
+  background-image:
+    radial-gradient(circle at 12% 18%, rgba(251, 113, 133, 0.22) 0%, transparent 36%),
+    radial-gradient(circle at 88% 15%, rgba(251, 191, 36, 0.26) 0%, transparent 38%),
+    radial-gradient(circle at 82% 85%, rgba(167, 139, 250, 0.22) 0%, transparent 40%),
+    radial-gradient(circle at 15% 85%, rgba(52, 211, 153, 0.18) 0%, transparent 36%);
+}
+
+@keyframes floatSlow {
+  0%, 100% {
+    transform: translateY(0px) rotate(0deg);
+  }
+  50% {
+    transform: translateY(-6px) rotate(3deg);
+  }
+}
+
+.animate-float-slow {
+  animation: floatSlow 3.6s ease-in-out infinite;
+}

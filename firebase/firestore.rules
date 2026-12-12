@@ -1,0 +1,61 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Deny-by-default: all access must be explicitly granted.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isGroupMember(groupId) {
+      return isSignedIn()
+        && exists(/databases/$(database)/documents/groups/$(groupId)/members/$(request.auth.uid));
+    }
+
+    // Users can read/update only their own profile document.
+    match /users/{uid} {
+      allow read: if isSignedIn() && request.auth.uid == uid;
+      allow write: if false; // Managed via backend API
+    }
+
+    // Server-only collections (never directly readable/writable by clients).
+    match /usernames/{usernameLower} {
+      allow read, write: if false;
+    }
+
+    match /emailOtps/{emailHash} {
+      allow read, write: if false;
+    }
+
+    // Groups: members may read group metadata; writes go through backend API.
+    match /groups/{groupId} {
+      allow read: if isGroupMember(groupId);
+      allow write: if false;
+
+      // Members subcollection: group members may read participant list; writes via backend.
+      match /members/{memberUid} {
+        allow read: if isGroupMember(groupId);
+        allow write: if false;
+      }
+
+      // Wishlists: owner can read their own items; recipient wishlist is served via backend
+      // only after the giver has revealed their Secret Santa assignment.
+      match /wishlists/{itemId} {
+        allow read: if isGroupMember(groupId) && resource.data.ownerUid == request.auth.uid;
+        allow write: if false;
+      }
+
+      // Assignments: strictly private to the giver once revealed; never writable by clients.
+      match /assignments/{giverUid} {
+        allow read: if isGroupMember(groupId)
+          && request.auth.uid == giverUid
+          && resource.data.revealed == true;
+        allow write: if false;
+      }
+    }
+  }
+}

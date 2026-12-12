@@ -39,7 +39,13 @@ export function createApp(deps: AppDependencies) {
   app.use(express.json({ limit: '1mb' }));
 
   app.get('/api/health', (_req, res) => {
-    res.json({ status: 'ok', service: 'wish-app-backend' });
+    res.json({
+      status: 'ok',
+      service: 'wish-app-backend',
+      firebaseConfigured: Boolean(
+        deps.env.firebaseProjectId && deps.env.firebaseClientEmail && deps.env.firebasePrivateKey,
+      ),
+    });
   });
 
   app.use('/api/auth', createAuthRouter({ repo: deps.repo, authProvider: deps.authProvider }));

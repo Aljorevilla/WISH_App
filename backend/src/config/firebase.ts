@@ -22,6 +22,11 @@ export function initFirebaseAdmin(env: AppEnv) {
 
   const auth = getAuth();
   const db = getFirestore();
+  try {
+    db.settings({ preferRest: true });
+  } catch {
+    // Ignore if Firestore settings were already initialized in a warm serverless container
+  }
 
   const authProvider: AuthProvider = {
     async createUser({ email, password, displayName }) {

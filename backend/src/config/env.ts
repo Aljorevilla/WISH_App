@@ -27,9 +27,12 @@ export function loadEnv(): AppEnv {
     corsOrigin: process.env.CORS_ORIGIN ?? (vercelUrl || 'http://localhost:5173'),
     appBaseUrl: (process.env.APP_BASE_URL ?? (vercelUrl || 'http://localhost:5173')).replace(/\/$/, ''),
     otpSecret: process.env.OTP_SECRET ?? 'dev-insecure-otp-secret-change-in-prod',
-    firebaseProjectId: process.env.FIREBASE_PROJECT_ID ?? '',
-    firebaseClientEmail: process.env.FIREBASE_CLIENT_EMAIL ?? '',
-    firebasePrivateKey: (process.env.FIREBASE_PRIVATE_KEY ?? '').replace(/\\n/g, '\n'),
+    firebaseProjectId: (process.env.FIREBASE_PROJECT_ID ?? '').trim(),
+    firebaseClientEmail: (process.env.FIREBASE_CLIENT_EMAIL ?? '').trim(),
+    firebasePrivateKey: (process.env.FIREBASE_PRIVATE_KEY ?? '')
+      .trim()
+      .replace(/^["']|["']$/g, '')
+      .replace(/\\n/g, '\n'),
     emailProvider: (process.env.EMAIL_PROVIDER === 'resend' ? 'resend' : 'smtp'),
     emailFrom: process.env.EMAIL_FROM ?? 'WISH APP <no-reply@wishapp.local>',
     smtpHost: process.env.SMTP_HOST ?? 'smtp.gmail.com',

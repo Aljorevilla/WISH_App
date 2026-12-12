@@ -21,7 +21,8 @@ export interface AppEnv {
 }
 
 export function loadEnv(): AppEnv {
-  const vercelUrl = process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : '';
+  const vercelHost = process.env.VERCEL_PROJECT_PRODUCTION_URL || process.env.VERCEL_URL || '';
+  const vercelUrl = vercelHost ? `https://${vercelHost}` : '';
   return {
     port: Number(process.env.PORT ?? 4000),
     corsOrigin: process.env.CORS_ORIGIN ?? (vercelUrl || 'http://localhost:5173'),

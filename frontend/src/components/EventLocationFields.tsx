@@ -349,6 +349,38 @@ export function EventLocationInputs({
   );
 }
 
+function ReadOnlyPinMap({ coords }: { coords: [number, number] }) {
+  const containerRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!containerRef.current) return;
+    const map = L.map(containerRef.current, {
+      center: coords,
+      zoom: 15,
+      scrollWheelZoom: false,
+      attributionControl: false,
+    });
+
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(map);
+    L.marker(coords, { icon: pinIcon }).addTo(map);
+
+    // Ensure tiles render cleanly on mobile viewports after layout
+    const timer = setTimeout(() => map.invalidateSize(), 200);
+
+    return () => {
+      clearTimeout(timer);
+      map.remove();
+    };
+  }, [coords[0], coords[1]]);
+
+  return (
+    <div
+      ref={containerRef}
+      className="h-48 w-full overflow-hidden rounded-xl border border-amber-200/80 bg-slate-100"
+    />
+  );
+}
+
 interface EventLocationDisplayProps {
   eventPlaceName?: string;
   eventLocation?: string;
@@ -363,41 +395,53 @@ export function EventLocationDisplay({
   if (!eventPlaceName?.trim() && !eventLocation?.trim()) return null;
   // Only build Google Maps embed/link when eventLocation is actually provided
   const urls = eventLocation?.trim() ? buildMapUrls(eventLocation) : null;
+  const coords = eventLocation?.trim() ? parseCoords(eventLocation) : null;
 
   return (
-    <div className="mt-3 rounded-2xl border border-amber-200/80 bg-amber-50/50 p-3.5">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex min-w-0 items-center gap-2 text-sm font-bold text-slate-900">
-          <MapPin className="h-4 w-4 shrink-0 text-rose-500" />
-          <span className="min-w-0 break-all sm:break-words">
-            {eventPlaceName?.trim() || eventLocation?.trim()}
-          </span>
+    <div className="mt-4 rounded-2xl border border-amber-200/80 bg-amber-50/60 p-3.5 sm:p-4">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+        <div className="min-w-0">
+          <p className="text-[11px] font-bold uppercase tracking-wider text-rose-600">
+            Event Venue &amp; Pinned Location
+          </p>
+          <div className="mt-0.5 flex min-w-0 items-center gap-1.5 text-sm font-bold text-slate-900">
+            <MapPin className="h-4 w-4 shrink-0 text-rose-500" />
+            <span className="min-w-0 break-words">
+              {eventPlaceName?.trim() || eventLocation?.trim()}
+            </span>
+          </div>
+          <p className="mt-0.5 text-xs text-slate-600">
+            This is the pinned location for the celebration event.
+          </p>
         </div>
+
         {urls && (
           <a
             href={urls.openUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-1 rounded-lg bg-white px-2.5 py-1 text-xs font-semibold text-violet-700 shadow-xs ring-1 ring-violet-200 hover:bg-violet-50"
+            className="inline-flex min-h-9 w-full shrink-0 items-center justify-center gap-1.5 rounded-xl bg-white px-3 py-1.5 text-xs font-bold text-violet-700 shadow-xs ring-1 ring-violet-200 hover:bg-violet-50 sm:w-auto"
           >
-            Open in Google Maps <ExternalLink className="h-3 w-3" />
+            Open in Google Maps <ExternalLink className="h-3.5 w-3.5" />
           </a>
         )}
       </div>
 
-      {eventPlaceName?.trim() && eventLocation?.trim() && (
-        <p className="mt-0.5 break-all pl-6 text-xs text-slate-600 sm:break-words">{eventLocation}</p>
-      )}
-
       {urls && !compact && (
-        <div className="mt-3 overflow-hidden rounded-xl border border-amber-200/70 bg-white">
-          <iframe
-            title="Event Location Map"
-            src={urls.embedUrl}
-            className="h-48 w-full border-0"
-            loading="lazy"
-            referrerPolicy="no-referrer-when-downgrade"
-          />
+        <div className="mt-3">
+          {coords ? (
+            <ReadOnlyPinMap coords={coords} />
+          ) : (
+            <div className="overflow-hidden rounded-xl border border-amber-200/70 bg-white">
+              <iframe
+                title="Event Location Map"
+                src={urls.embedUrl}
+                className="h-48 w-full border-0"
+                loading="lazy"
+                referrerPolicy="no-referrer-when-downgrade"
+              />
+            </div>
+          )}
         </div>
       )}
     </div>

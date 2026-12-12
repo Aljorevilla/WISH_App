@@ -14,6 +14,13 @@ import {
   type MemberSummary,
 } from '../types';
 
+function toLocalDateTimeInput(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso.slice(0, 16);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
 export function AdminDashboardPage() {
   const { groupId } = useParams<{ groupId: string }>();
   const navigate = useNavigate();
@@ -55,7 +62,7 @@ export function AdminDashboardPage() {
       setCelebrationType(res.group.celebrationType);
       setCustomCelebrationName(res.group.celebrationType === 'Custom' ? res.group.celebrationName : '');
       setCelebrationDate(res.group.celebrationDate);
-      setDrawDate(res.group.drawDate.slice(0, 16));
+      setDrawDate(toLocalDateTimeInput(res.group.drawDate));
       setPriceMinPhp(String(res.group.priceMinPhp));
       setPriceMaxPhp(String(res.group.priceMaxPhp));
       setWelcomeMessage(res.group.welcomeMessage);

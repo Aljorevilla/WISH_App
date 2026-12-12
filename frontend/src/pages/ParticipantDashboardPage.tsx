@@ -86,6 +86,15 @@ export function ParticipantDashboardPage() {
   // Wishlist item details modal (used for both My Wishlist and Drawn Recipient's Wishlist)
   const [viewingItem, setViewingItem] = useState<{ item: WishlistItem; ownerLabel: string } | null>(null);
 
+  useEffect(() => {
+    if (!viewingItem) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setViewingItem(null);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [viewingItem]);
+
   const loadData = useCallback(async () => {
     if (!groupId) return;
     try {
@@ -156,6 +165,12 @@ export function ParticipantDashboardPage() {
     try {
       await api.deleteWishlistItem(groupId, itemId);
       setWishlist((prev) => prev.filter((item) => item.id !== itemId));
+      if (editingItemId === itemId) {
+        cancelEditing();
+      }
+      if (viewingItem?.item.id === itemId) {
+        setViewingItem(null);
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not delete item.');
     }
@@ -183,88 +198,7 @@ export function ParticipantDashboardPage() {
     return (
       <AppShell currentGroupId={groupId} currentRole={role}>
         <p className="text-sm font-medium text-slate-500">Loading your dashboard...</p>
-        {/* Wishlist Item Details Modal */}
-      {viewingItem && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="wishlist-modal-title"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs"
-          onClick={() => setViewingItem(null)}
-        >
-          <div
-            className="max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-3xl border-2 border-white bg-white p-5 shadow-2xl"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-start justify-between gap-3">
-              <div className="min-w-0">
-                <Chip variant="soft" className="bg-violet-100 text-xs font-bold text-violet-700">
-                  {viewingItem.ownerLabel}
-                </Chip>
-                <h2
-                  id="wishlist-modal-title"
-                  className="mt-2 break-words text-xl font-bold text-slate-900"
-                >
-                  {viewingItem.item.title}
-                </h2>
-              </div>
-              <Button
-                type="button"
-                isIconOnly
-                variant="ghost"
-                aria-label="Close modal"
-                onPress={() => setViewingItem(null)}
-                className="shrink-0 rounded-full text-slate-500 hover:bg-slate-100"
-              >
-                <X className="h-5 w-5" />
-              </Button>
-            </div>
-
-            {viewingItem.item.imageDataUrl && (
-              <div className="mt-4 overflow-hidden rounded-2xl border border-slate-200 bg-slate-50">
-                <img
-                  src={viewingItem.item.imageDataUrl}
-                  alt={viewingItem.item.title}
-                  className="max-h-72 w-full object-contain"
-                />
-              </div>
-            )}
-
-            <div className="mt-4 space-y-3">
-              <div className="rounded-2xl bg-amber-50/70 p-3.5">
-                <p className="text-[11px] font-bold uppercase tracking-wider text-amber-700">
-                  Notes &amp; Details
-                </p>
-                <p className="mt-1 whitespace-pre-wrap break-words text-sm text-slate-700">
-                  {viewingItem.item.notes || 'No additional notes provided.'}
-                </p>
-              </div>
-
-              {viewingItem.item.productUrl && (
-                <a
-                  href={viewingItem.item.productUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-rose-500 to-amber-500 px-4 py-2.5 text-sm font-bold text-white shadow-sm hover:opacity-95"
-                >
-                  Open Store Link <ExternalLink className="h-4 w-4" />
-                </a>
-              )}
-
-              <Button
-                type="button"
-                variant="secondary"
-                fullWidth
-                onPress={() => setViewingItem(null)}
-                className="rounded-2xl font-semibold"
-              >
-                Close
-              </Button>
-            </div>
-          </div>
-        </div>
-      )}
-    </AppShell>
+      </AppShell>
     );
   }
 
@@ -272,88 +206,7 @@ export function ParticipantDashboardPage() {
     return (
       <AppShell currentGroupId={groupId} currentRole={role}>
         <p className="text-sm text-rose-600">{error || 'Group not found.'}</p>
-        {/* Wishlist Item Details Modal */}
-      {viewingItem && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="wishlist-modal-title"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs"
-          onClick={() => setViewingItem(null)}
-        >
-          <div
-            className="max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-3xl border-2 border-white bg-white p-5 shadow-2xl"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-start justify-between gap-3">
-              <div className="min-w-0">
-                <Chip variant="soft" className="bg-violet-100 text-xs font-bold text-violet-700">
-                  {viewingItem.ownerLabel}
-                </Chip>
-                <h2
-                  id="wishlist-modal-title"
-                  className="mt-2 break-words text-xl font-bold text-slate-900"
-                >
-                  {viewingItem.item.title}
-                </h2>
-              </div>
-              <Button
-                type="button"
-                isIconOnly
-                variant="ghost"
-                aria-label="Close modal"
-                onPress={() => setViewingItem(null)}
-                className="shrink-0 rounded-full text-slate-500 hover:bg-slate-100"
-              >
-                <X className="h-5 w-5" />
-              </Button>
-            </div>
-
-            {viewingItem.item.imageDataUrl && (
-              <div className="mt-4 overflow-hidden rounded-2xl border border-slate-200 bg-slate-50">
-                <img
-                  src={viewingItem.item.imageDataUrl}
-                  alt={viewingItem.item.title}
-                  className="max-h-72 w-full object-contain"
-                />
-              </div>
-            )}
-
-            <div className="mt-4 space-y-3">
-              <div className="rounded-2xl bg-amber-50/70 p-3.5">
-                <p className="text-[11px] font-bold uppercase tracking-wider text-amber-700">
-                  Notes &amp; Details
-                </p>
-                <p className="mt-1 whitespace-pre-wrap break-words text-sm text-slate-700">
-                  {viewingItem.item.notes || 'No additional notes provided.'}
-                </p>
-              </div>
-
-              {viewingItem.item.productUrl && (
-                <a
-                  href={viewingItem.item.productUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-rose-500 to-amber-500 px-4 py-2.5 text-sm font-bold text-white shadow-sm hover:opacity-95"
-                >
-                  Open Store Link <ExternalLink className="h-4 w-4" />
-                </a>
-              )}
-
-              <Button
-                type="button"
-                variant="secondary"
-                fullWidth
-                onPress={() => setViewingItem(null)}
-                className="rounded-2xl font-semibold"
-              >
-                Close
-              </Button>
-            </div>
-          </div>
-        </div>
-      )}
-    </AppShell>
+      </AppShell>
     );
   }
 

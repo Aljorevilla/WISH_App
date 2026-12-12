@@ -22,12 +22,18 @@ export function createApp(deps: AppDependencies) {
 
   const allowedOrigins = deps.env.corsOrigin.split(',').map((s) => s.trim());
   const lanOriginRegex = /^http:\/\/(localhost|127\.0\.0\.1|192\.168\.\d+\.\d+|10\.\d+\.\d+\.\d+|172\.(1[6-9]|2\d|3[0-1])\.\d+\.\d+)(:\d+)?$/;
+  const vercelOriginRegex = /^https:\/\/[a-z0-9-]+\.vercel\.app$/;
 
   app.use(helmet());
   app.use(
     cors({
       origin(origin, callback) {
-        if (!origin || allowedOrigins.includes(origin) || lanOriginRegex.test(origin)) {
+        if (
+          !origin ||
+          allowedOrigins.includes(origin) ||
+          lanOriginRegex.test(origin) ||
+          vercelOriginRegex.test(origin)
+        ) {
           callback(null, true);
         } else {
           callback(new Error('Not allowed by CORS'));

@@ -79,6 +79,14 @@ const sendEmailInvitesSchema = z.object({
   emails: z.array(z.string().trim().email('Invalid email address in invite list.')).min(1).max(50),
 });
 
+const updateCodeNameSchema = z.object({
+  codeName: z
+    .string()
+    .trim()
+    .min(2, 'Code Name must be at least 2 characters.')
+    .max(30, 'Code Name must be at most 30 characters.'),
+});
+
 function toPreview(group: GroupRecord): GroupPreview {
   return {
     id: group.id,
@@ -281,18 +289,52 @@ export function createGroupsRouter(deps: {
     res.json({
       group,
       role: member.role,
+      myCodeName: member.codeName || member.username,
       inviteUrl,
       members: members.map((m) => ({
         uid: m.uid,
-        username: group.isAnonymous && member.role !== 'admin' ? (m.codeName || m.username) : m.username,
-        codeName: m.codeName || m.username,
-        displayName: group.isAnonymous ? (m.codeName || m.username) : m.username,
+        username: m.username,
+        displayName: m.username,
         role: m.role,
         joinedAt: m.joinedAt,
         hasDrawn: m.hasDrawn,
         wishlistCount: wishlistCounts.get(m.uid) ?? 0,
       })),
     });
+  });
+
+  // Authenticated Member: Update own Code Name (only before Secret Santa draw starts)
+  router.patch('/:groupId/members/me/codename', requireAuth, async (req: AuthenticatedRequest, res) => {
+    const groupId = String(req.params.groupId);
+    const uid = req.user!.uid;
+
+    const group = await deps.repo.getGroupById(groupId);
+    if (!group) {
+      res.status(404).json({ error: 'Group not found.' });
+      return;
+    }
+
+    const member = await deps.repo.getMember(groupId, uid);
+    if (!member) {
+      res.status(403).json({ error: 'You are not a member of this group.' });
+      return;
+    }
+
+    if (group.drawLocked || member.hasDrawn) {
+      res.status(409).json({
+        error: 'Code Name can no longer be edited once the Secret Santa draw has started.',
+      });
+      return;
+    }
+
+    const parsed = updateCodeNameSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.issues[0]?.message ?? 'Invalid Code Name.' });
+      return;
+    }
+
+    await deps.repo.updateMemberCodeName(groupId, uid, parsed.data.codeName);
+    res.json({ codeName: parsed.data.codeName });
   });
 
   // Admin-only: Update Group Settings or Toggle Draw

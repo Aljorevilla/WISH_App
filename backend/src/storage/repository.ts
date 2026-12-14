@@ -6,6 +6,7 @@ import type {
   UserGroupSummary,
   UsernameMapping,
   UserProfile,
+  VenuePhoto,
   WishlistItem,
 } from '../types/domain.js';
 
@@ -37,6 +38,18 @@ export interface WishRepository {
   getMember(groupId: string, uid: string): Promise<GroupMember | null>;
   listMembers(groupId: string): Promise<GroupMember[]>;
   listUserGroups(uid: string): Promise<UserGroupSummary[]>;
+  updateMemberCodeName(groupId: string, uid: string, codeName: string): Promise<void>;
+
+  // Venue Photos
+  listVenuePhotos(groupId: string): Promise<VenuePhoto[]>;
+  createVenuePhoto(photo: VenuePhoto): Promise<void>;
+  getVenuePhoto(groupId: string, photoId: string): Promise<VenuePhoto | null>;
+  updateVenuePhoto(
+    groupId: string,
+    photoId: string,
+    patch: Partial<Pick<VenuePhoto, 'imageDataUrl' | 'caption' | 'updatedAt'>>,
+  ): Promise<VenuePhoto>;
+  deleteVenuePhoto(groupId: string, photoId: string): Promise<void>;
 
   // Wishlists
   listWishlistItems(groupId: string, ownerUid: string): Promise<WishlistItem[]>;

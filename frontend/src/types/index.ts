@@ -58,12 +58,20 @@ export interface GroupRecord extends GroupPreview {
 export interface MemberSummary {
   uid: string;
   username: string;
-  codeName: string;
   displayName: string;
   role: 'admin' | 'participant';
   joinedAt: string;
   hasDrawn: boolean;
   wishlistCount: number;
+}
+
+export interface VenuePhoto {
+  id: string;
+  groupId: string;
+  imageDataUrl: string;
+  caption: string;
+  createdAt: string;
+  updatedAt: string;
 }
 
 export interface WishlistItem {

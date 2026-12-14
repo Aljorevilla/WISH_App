@@ -224,5 +224,109 @@ describe('WISH APP Backend API', () => {
       .post(`/api/groups/${group.id}/draw`)
       .set('Authorization', `Bearer ${p1Token}`);
     expect(dP1Again.body.assignment.receiverUsername).toBe(dP1.body.assignment.receiverUsername);
+
+    // 9. Admin group details do NOT expose participant codeName
+    const adminGroupView = await request(app)
+      .get(`/api/groups/${group.id}`)
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(adminGroupView.status).toBe(200);
+    for (const m of adminGroupView.body.members) {
+      expect(m.codeName).toBeUndefined();
+    }
+
+    // 10. Code Name edit is blocked (409) once draw has started
+    const lateCodeName = await request(app)
+      .patch(`/api/groups/${group.id}/members/me/codename`)
+      .set('Authorization', `Bearer ${p1Token}`)
+      .send({ codeName: 'LateChange' });
+    expect(lateCodeName.status).toBe(409);
+
+    // 11. Venue Photos CRUD (Admin allowed, Participant 403)
+    const sampleImg = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
+    const forbiddenPhoto = await request(app)
+      .post(`/api/groups/${group.id}/venue-photos`)
+      .set('Authorization', `Bearer ${p1Token}`)
+      .send({ imageDataUrl: sampleImg, caption: 'Hack' });
+    expect(forbiddenPhoto.status).toBe(403);
+
+    const addPhoto = await request(app)
+      .post(`/api/groups/${group.id}/venue-photos`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ imageDataUrl: sampleImg, caption: 'Main Hall' });
+    expect(addPhoto.status).toBe(201);
+    const photoId = addPhoto.body.photo.id as string;
+
+    const listPhotos = await request(app)
+      .get(`/api/groups/${group.id}/venue-photos`)
+      .set('Authorization', `Bearer ${p1Token}`);
+    expect(listPhotos.status).toBe(200);
+    expect(listPhotos.body.photos.length).toBe(1);
+
+    const editPhoto = await request(app)
+      .patch(`/api/groups/${group.id}/venue-photos/${photoId}`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ caption: 'Main Hall Updated' });
+    expect(editPhoto.status).toBe(200);
+    expect(editPhoto.body.photo.caption).toBe('Main Hall Updated');
+
+    const delPhoto = await request(app)
+      .delete(`/api/groups/${group.id}/venue-photos/${photoId}`)
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(delPhoto.status).toBe(204);
+
+    // 12. 5-wishlist-per-person limit (p1 already has 1 item -> add 4 more -> 6th fails with 400)
+    for (let i = 2; i <= 5; i++) {
+      const res = await request(app)
+        .post(`/api/groups/${group.id}/wishlists`)
+        .set('Authorization', `Bearer ${p1Token}`)
+        .send({ title: `Wish #${i}` });
+      expect(res.status).toBe(201);
+      expect(res.body.count).toBe(i);
+      expect(res.body.remaining).toBe(5 - i);
+    }
+    const sixthWish = await request(app)
+      .post(`/api/groups/${group.id}/wishlists`)
+      .set('Authorization', `Bearer ${p1Token}`)
+      .send({ title: 'Wish #6' });
+    expect(sixthWish.status).toBe(400);
+  });
+
+  it('allows participant to edit Code Name before draw starts', async () => {
+    const { app, sentEmails } = createTestHarness();
+
+    const adminReg = await request(app)
+      .post('/api/auth/register')
+      .send({ username: 'host1', codeName: 'OldAlias', password: 'password123', email: 'host1@example.com' });
+    const adminToken = `token-${adminReg.body.user.uid}`;
+
+    await request(app).post('/api/otp/send').send({ email: 'host1@example.com' });
+    const otpCode = sentEmails[0].text.match(/\b(\d{6})\b/)![1];
+    const otpVerify = await request(app).post('/api/otp/verify').send({ email: 'host1@example.com', code: otpCode });
+
+    const groupRes = await request(app)
+      .post('/api/groups')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        verificationToken: otpVerify.body.verificationToken,
+        name: 'Pre-Draw Test',
+        celebrationType: 'Christmas',
+        celebrationDate: '2026-12-25',
+        drawDate: new Date(Date.now() + 86400000).toISOString(),
+        priceMinPhp: 300,
+        priceMaxPhp: 500,
+      });
+    const groupId = groupRes.body.group.id;
+
+    const updateRes = await request(app)
+      .patch(`/api/groups/${groupId}/members/me/codename`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ codeName: 'NewFrosty' });
+    expect(updateRes.status).toBe(200);
+    expect(updateRes.body.codeName).toBe('NewFrosty');
+
+    const details = await request(app)
+      .get(`/api/groups/${groupId}`)
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(details.body.myCodeName).toBe('NewFrosty');
   });
 });

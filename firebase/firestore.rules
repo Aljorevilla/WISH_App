@@ -49,6 +49,12 @@ service cloud.firestore {
         allow write: if false;
       }
 
+      // Venue photos: group members may read; writes via backend (admin-only).
+      match /venuePhotos/{photoId} {
+        allow read: if isGroupMember(groupId);
+        allow write: if false;
+      }
+
       // Assignments: strictly private to the giver once revealed; never writable by clients.
       match /assignments/{giverUid} {
         allow read: if isGroupMember(groupId)

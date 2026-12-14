@@ -5,6 +5,8 @@ import type { AuthenticatedRequest } from '../middleware/requireAuth.js';
 import { createRequireAuth } from '../middleware/requireAuth.js';
 import type { AuthProvider, WishRepository } from '../storage/repository.js';
 
+export const MAX_WISHLISTS_PER_USER = 5;
+
 const wishlistItemSchema = z.object({
   title: z.string().trim().min(1, 'Item name is required.').max(120),
   notes: z.string().trim().max(400).optional().default(''),
@@ -54,6 +56,14 @@ export function createWishlistsRouter(deps: { repo: WishRepository; authProvider
       return;
     }
 
+    const existingItems = await deps.repo.listWishlistItems(groupId, uid);
+    if (existingItems.length >= MAX_WISHLISTS_PER_USER) {
+      res.status(400).json({
+        error: `You can only add up to ${MAX_WISHLISTS_PER_USER} wishlists per group.`,
+      });
+      return;
+    }
+
     const parsed = wishlistItemSchema.safeParse(req.body);
     if (!parsed.success) {
       res.status(400).json({ error: parsed.error.issues[0]?.message ?? 'Invalid wishlist item.' });
@@ -75,7 +85,14 @@ export function createWishlistsRouter(deps: { repo: WishRepository; authProvider
     };
 
     await deps.repo.createWishlistItem(item);
-    res.status(201).json({ item });
+    const count = existingItems.length + 1;
+    const remaining = Math.max(0, MAX_WISHLISTS_PER_USER - count);
+    res.status(201).json({
+      item,
+      count,
+      remaining,
+      maxWishlists: MAX_WISHLISTS_PER_USER,
+    });
   });
 
   router.patch('/:itemId', requireAuth, async (req: AuthenticatedRequest, res) => {

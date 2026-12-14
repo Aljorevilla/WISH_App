@@ -7,6 +7,7 @@ import type {
   UserGroupSummary,
   UsernameMapping,
   UserProfile,
+  VenuePhoto,
   WishlistItem,
 } from '../types/domain.js';
 import type { WishRepository } from './repository.js';
@@ -146,6 +147,71 @@ export class FirestoreRepository implements WishRepository {
     }
 
     return summaries;
+  }
+
+  async updateMemberCodeName(groupId: string, uid: string, codeName: string): Promise<void> {
+    const batch = this.db.batch();
+    batch.set(
+      this.db.collection('groups').doc(groupId).collection('members').doc(uid),
+      { codeName },
+      { merge: true },
+    );
+    batch.set(this.db.collection('users').doc(uid), { codeName }, { merge: true });
+    await batch.commit();
+  }
+
+  async listVenuePhotos(groupId: string): Promise<VenuePhoto[]> {
+    const snap = await this.db
+      .collection('groups')
+      .doc(groupId)
+      .collection('venuePhotos')
+      .get();
+    return snap.docs
+      .map((d) => d.data() as VenuePhoto)
+      .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  }
+
+  async createVenuePhoto(photo: VenuePhoto): Promise<void> {
+    await this.db
+      .collection('groups')
+      .doc(photo.groupId)
+      .collection('venuePhotos')
+      .doc(photo.id)
+      .set(photo);
+  }
+
+  async getVenuePhoto(groupId: string, photoId: string): Promise<VenuePhoto | null> {
+    const snap = await this.db
+      .collection('groups')
+      .doc(groupId)
+      .collection('venuePhotos')
+      .doc(photoId)
+      .get();
+    return snap.exists ? (snap.data() as VenuePhoto) : null;
+  }
+
+  async updateVenuePhoto(
+    groupId: string,
+    photoId: string,
+    patch: Partial<Pick<VenuePhoto, 'imageDataUrl' | 'caption' | 'updatedAt'>>,
+  ): Promise<VenuePhoto> {
+    const ref = this.db
+      .collection('groups')
+      .doc(groupId)
+      .collection('venuePhotos')
+      .doc(photoId);
+    await ref.set(patch, { merge: true });
+    const snap = await ref.get();
+    return snap.data() as VenuePhoto;
+  }
+
+  async deleteVenuePhoto(groupId: string, photoId: string): Promise<void> {
+    await this.db
+      .collection('groups')
+      .doc(groupId)
+      .collection('venuePhotos')
+      .doc(photoId)
+      .delete();
   }
 
   async listWishlistItems(groupId: string, ownerUid: string): Promise<WishlistItem[]> {

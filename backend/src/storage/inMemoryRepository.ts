@@ -6,6 +6,7 @@ import type {
   UserGroupSummary,
   UsernameMapping,
   UserProfile,
+  VenuePhoto,
   WishlistItem,
 } from '../types/domain.js';
 import type { WishRepository } from './repository.js';
@@ -17,6 +18,7 @@ export class InMemoryRepository implements WishRepository {
   private groups = new Map<string, GroupRecord>();
   private members = new Map<string, Map<string, GroupMember>>();
   private wishlists = new Map<string, Map<string, WishlistItem>>();
+  private venuePhotos = new Map<string, Map<string, VenuePhoto>>();
   private assignments = new Map<string, Map<string, DrawAssignment>>();
 
   async getUsernameMapping(usernameLower: string): Promise<UsernameMapping | null> {
@@ -62,6 +64,7 @@ export class InMemoryRepository implements WishRepository {
     memberMap.set(adminMember.uid, { ...adminMember });
     this.members.set(group.id, memberMap);
     this.wishlists.set(group.id, new Map());
+    this.venuePhotos.set(group.id, new Map());
     this.assignments.set(group.id, new Map());
   }
 
@@ -128,6 +131,53 @@ export class InMemoryRepository implements WishRepository {
       });
     }
     return results;
+  }
+
+  async updateMemberCodeName(groupId: string, uid: string, codeName: string): Promise<void> {
+    const member = this.members.get(groupId)?.get(uid);
+    if (member) {
+      this.members.get(groupId)!.set(uid, { ...member, codeName });
+    }
+    const user = this.users.get(uid);
+    if (user) {
+      this.users.set(uid, { ...user, codeName });
+    }
+  }
+
+  async listVenuePhotos(groupId: string): Promise<VenuePhoto[]> {
+    const map = this.venuePhotos.get(groupId);
+    if (!map) return [];
+    return Array.from(map.values())
+      .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+      .map((p) => ({ ...p }));
+  }
+
+  async createVenuePhoto(photo: VenuePhoto): Promise<void> {
+    const map = this.venuePhotos.get(photo.groupId) ?? new Map<string, VenuePhoto>();
+    map.set(photo.id, { ...photo });
+    this.venuePhotos.set(photo.groupId, map);
+  }
+
+  async getVenuePhoto(groupId: string, photoId: string): Promise<VenuePhoto | null> {
+    const p = this.venuePhotos.get(groupId)?.get(photoId);
+    return p ? { ...p } : null;
+  }
+
+  async updateVenuePhoto(
+    groupId: string,
+    photoId: string,
+    patch: Partial<Pick<VenuePhoto, 'imageDataUrl' | 'caption' | 'updatedAt'>>,
+  ): Promise<VenuePhoto> {
+    const map = this.venuePhotos.get(groupId);
+    const existing = map?.get(photoId);
+    if (!map || !existing) throw new Error('Venue photo not found');
+    const updated = { ...existing, ...patch };
+    map.set(photoId, updated);
+    return { ...updated };
+  }
+
+  async deleteVenuePhoto(groupId: string, photoId: string): Promise<void> {
+    this.venuePhotos.get(groupId)?.delete(photoId);
   }
 
   async listWishlistItems(groupId: string, ownerUid: string): Promise<WishlistItem[]> {

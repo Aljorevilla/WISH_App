@@ -8,6 +8,7 @@ import { createAuthRouter } from './routes/auth.js';
 import { createOtpRouter } from './routes/otp.js';
 import { createGroupsRouter } from './routes/groups.js';
 import { createWishlistsRouter } from './routes/wishlists.js';
+import { createVenuePhotosRouter } from './routes/venuePhotos.js';
 import { createDrawRouter } from './routes/draw.js';
 
 export interface AppDependencies {
@@ -68,6 +69,10 @@ export function createApp(deps: AppDependencies) {
   app.use(
     '/api/groups/:groupId/wishlists',
     createWishlistsRouter({ repo: deps.repo, authProvider: deps.authProvider }),
+  );
+  app.use(
+    '/api/groups/:groupId/venue-photos',
+    createVenuePhotosRouter({ repo: deps.repo, authProvider: deps.authProvider }),
   );
   app.use(
     '/api/groups/:groupId/draw',

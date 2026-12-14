@@ -8,6 +8,7 @@ import type {
   MemberSummary,
   UserGroupSummary,
   UserProfile,
+  VenuePhoto,
   WishlistItem,
 } from '../types';
 
@@ -129,9 +130,45 @@ export const api = {
     return request<{
       group: GroupRecord;
       role: 'admin' | 'participant';
+      myCodeName: string;
       inviteUrl: string;
       members: MemberSummary[];
     }>(`/groups/${groupId}`, {}, true);
+  },
+  updateMyCodeName(groupId: string, codeName: string) {
+    return request<{ codeName: string }>(
+      `/groups/${groupId}/members/me/codename`,
+      { method: 'PATCH', body: JSON.stringify({ codeName }) },
+      true,
+    );
+  },
+  listVenuePhotos(groupId: string) {
+    return request<{ photos: VenuePhoto[]; maxPhotos: number }>(
+      `/groups/${groupId}/venue-photos`,
+      {},
+      true,
+    );
+  },
+  addVenuePhoto(groupId: string, payload: { imageDataUrl: string; caption?: string }) {
+    return request<{ photo: VenuePhoto }>(
+      `/groups/${groupId}/venue-photos`,
+      { method: 'POST', body: JSON.stringify(payload) },
+      true,
+    );
+  },
+  updateVenuePhoto(
+    groupId: string,
+    photoId: string,
+    payload: Partial<{ imageDataUrl: string; caption: string }>,
+  ) {
+    return request<{ photo: VenuePhoto }>(
+      `/groups/${groupId}/venue-photos/${photoId}`,
+      { method: 'PATCH', body: JSON.stringify(payload) },
+      true,
+    );
+  },
+  deleteVenuePhoto(groupId: string, photoId: string) {
+    return request<void>(`/groups/${groupId}/venue-photos/${photoId}`, { method: 'DELETE' }, true);
   },
   updateGroup(
     groupId: string,
@@ -178,7 +215,7 @@ export const api = {
       imageDataUrl?: string | null;
     },
   ) {
-    return request<{ item: WishlistItem }>(
+    return request<{ item: WishlistItem; count: number; remaining: number; maxWishlists: number }>(
       `/groups/${groupId}/wishlists`,
       { method: 'POST', body: JSON.stringify(payload) },
       true,

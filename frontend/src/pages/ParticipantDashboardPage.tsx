@@ -1,23 +1,41 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { Button, Card, Chip, Input, Label } from '@heroui/react';
-import { ExternalLink, Eye, Gift, ImagePlus, Lock, PartyPopper, Pencil, Plus, Shuffle, Sparkles, Trash2, User, X } from 'lucide-react';
+import { CheckCircle2, ExternalLink, Eye, Gift, ImagePlus, Lock, PartyPopper, Pencil, Plus, Shuffle, Sparkles, Trash2, User, X } from 'lucide-react';
 import { AppShell } from '../components/AppShell';
 import { EventLocationDisplay } from '../components/EventLocationFields';
+import { VenuePhotoGallery } from '../components/VenuePhotoGallery';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../lib/api';
-import type { DrawStatusResponse, GroupRecord, WishlistItem } from '../types';
+import type { DrawStatusResponse, GroupRecord, VenuePhoto, WishlistItem } from '../types';
+
+const MAX_WISHLISTS = 5;
 
 export function ParticipantDashboardPage() {
   const { groupId } = useParams<{ groupId: string }>();
-  const { user, loading: authLoading } = useAuth();
+  const { user, loading: authLoading, refreshProfile } = useAuth();
 
   const [group, setGroup] = useState<GroupRecord | null>(null);
   const [role, setRole] = useState<'admin' | 'participant'>('participant');
+  const [myCodeName, setMyCodeName] = useState('');
+  const [venuePhotos, setVenuePhotos] = useState<VenuePhoto[]>([]);
   const [wishlist, setWishlist] = useState<WishlistItem[]>([]);
   const [drawStatus, setDrawStatus] = useState<DrawStatusResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
+  // Code Name edit modal (allowed only before Secret Santa draw starts)
+  const [editingCodeName, setEditingCodeName] = useState(false);
+  const [codeNameInput, setCodeNameInput] = useState('');
+  const [savingCodeName, setSavingCodeName] = useState(false);
+  const [codeNameError, setCodeNameError] = useState<string | null>(null);
+
+  // Wishlist added confirmation popup
+  const [wishlistAddedNotice, setWishlistAddedNotice] = useState<{
+    title: string;
+    count: number;
+    remaining: number;
+  } | null>(null);
 
   // Add / Edit wishlist form
   const [editingItemId, setEditingItemId] = useState<string | null>(null);
@@ -98,21 +116,41 @@ export function ParticipantDashboardPage() {
   const loadData = useCallback(async () => {
     if (!groupId) return;
     try {
-      const [groupRes, wishRes, drawRes] = await Promise.all([
+      const [groupRes, wishRes, drawRes, photosRes] = await Promise.all([
         api.getGroupDetails(groupId),
         api.listMyWishlist(groupId),
         api.getDrawStatus(groupId),
+        api.listVenuePhotos(groupId),
       ]);
       setGroup(groupRes.group);
       setRole(groupRes.role);
+      setMyCodeName(groupRes.myCodeName || user?.codeName || user?.username || '');
       setWishlist(wishRes.items);
       setDrawStatus(drawRes);
+      setVenuePhotos(photosRes.photos);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load dashboard.');
     } finally {
       setLoading(false);
     }
-  }, [groupId]);
+  }, [groupId, user?.codeName, user?.username]);
+
+  const handleSaveCodeName = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!groupId) return;
+    setCodeNameError(null);
+    setSavingCodeName(true);
+    try {
+      const res = await api.updateMyCodeName(groupId, codeNameInput);
+      setMyCodeName(res.codeName);
+      await refreshProfile();
+      setEditingCodeName(false);
+    } catch (err) {
+      setCodeNameError(err instanceof Error ? err.message : 'Could not update Code Name.');
+    } finally {
+      setSavingCodeName(false);
+    }
+  };
 
   useEffect(() => {
     if (authLoading) return;
@@ -147,6 +185,11 @@ export function ParticipantDashboardPage() {
           imageDataUrl,
         });
         setWishlist((prev) => [res.item, ...prev]);
+        setWishlistAddedNotice({
+          title: res.item.title,
+          count: res.count,
+          remaining: res.remaining,
+        });
         setTitle('');
         setNotes('');
         setProductUrl('');
@@ -257,11 +300,32 @@ export function ParticipantDashboardPage() {
                     <p className="truncate text-slate-500">
                       Username: <strong className="text-sm text-slate-900">{user.username}</strong>
                     </p>
-                    <p className="mt-0.5 truncate text-slate-500">
-                      Code Name:{' '}
-                      <strong className="text-sm text-violet-700">
-                        {user.codeName || user.username}
-                      </strong>
+                    <p className="mt-0.5 flex items-center gap-1.5 text-slate-500">
+                      <span className="truncate">
+                        Code Name:{' '}
+                        <strong className="text-sm text-violet-700">
+                          {myCodeName || user.codeName || user.username}
+                        </strong>
+                      </span>
+                      {!drawStatus?.drawLocked && !drawStatus?.hasDrawn ? (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setCodeNameInput(myCodeName || user.codeName || user.username);
+                            setCodeNameError(null);
+                            setEditingCodeName(true);
+                          }}
+                          className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-white px-2 py-0.5 text-[11px] font-bold text-violet-700 shadow-xs ring-1 ring-violet-200 hover:bg-violet-50"
+                        >
+                          <Pencil className="h-3 w-3" />
+                          Edit
+                        </button>
+                      ) : (
+                        <span className="inline-flex shrink-0 items-center gap-0.5 rounded-md bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-500">
+                          <Lock className="h-2.5 w-2.5" />
+                          Locked
+                        </span>
+                      )}
                     </p>
                   </div>
                 </div>
@@ -271,6 +335,7 @@ export function ParticipantDashboardPage() {
               eventPlaceName={group.eventPlaceName}
               eventLocation={group.eventLocation}
             />
+            <VenuePhotoGallery photos={venuePhotos} />
           </Card.Content>
         </Card>
 
@@ -409,22 +474,46 @@ export function ParticipantDashboardPage() {
           {/* Left: Add to Wishlist Card */}
           <Card className="h-fit rounded-3xl border-2 border-white bg-white/95 p-3 shadow-md shadow-amber-100/50">
             <Card.Header>
-              <Card.Title className="flex items-center gap-2 text-lg font-bold text-slate-900">
-                {editingItemId ? (
-                  <Pencil className="h-5 w-5 text-amber-500" />
-                ) : (
-                  <Plus className="h-5 w-5 text-violet-600" />
-                )}
-                {editingItemId ? 'Edit Wishlist Item' : 'Add to Wishlist'}
-              </Card.Title>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <Card.Title className="flex items-center gap-2 text-lg font-bold text-slate-900">
+                  {editingItemId ? (
+                    <Pencil className="h-5 w-5 text-amber-500" />
+                  ) : (
+                    <Plus className="h-5 w-5 text-violet-600" />
+                  )}
+                  {editingItemId ? 'Edit Wishlist Item' : 'Add to Wishlist'}
+                </Card.Title>
+                <Chip
+                  size="sm"
+                  variant="soft"
+                  className={
+                    wishlist.length >= MAX_WISHLISTS
+                      ? 'bg-rose-100 text-xs font-bold text-rose-700'
+                      : 'bg-violet-100 text-xs font-bold text-violet-700'
+                  }
+                >
+                  {wishlist.length} / {MAX_WISHLISTS} wishlists
+                </Chip>
+              </div>
               <Card.Description className="text-xs text-slate-500">
                 {editingItemId
                   ? 'Update your gift idea, link, image, or notes below.'
-                  : `Add gift ideas within ₱${group.priceMinPhp.toLocaleString()}–₱${group.priceMaxPhp.toLocaleString()} PHP. Only the person who draws you will see this list!`}
+                  : `You can add more wishlists (up to ${MAX_WISHLISTS} items) within ₱${group.priceMinPhp.toLocaleString()}–₱${group.priceMaxPhp.toLocaleString()} PHP so your Secret Santa has plenty of gift ideas!`}
               </Card.Description>
             </Card.Header>
 
             <Card.Content>
+              {wishlist.length >= MAX_WISHLISTS && !editingItemId ? (
+                <div className="rounded-2xl border border-rose-200 bg-rose-50/80 p-5 text-center">
+                  <CheckCircle2 className="mx-auto h-8 w-8 text-rose-500" />
+                  <p className="mt-2 text-sm font-bold text-rose-900">
+                    Maximum of {MAX_WISHLISTS} Wishlists Reached
+                  </p>
+                  <p className="mt-1 text-xs text-rose-700">
+                    You can only have up to {MAX_WISHLISTS} wishlists. To add a new one, edit or delete an existing item in <strong>My Wishlist</strong>.
+                  </p>
+                </div>
+              ) : (
               <form onSubmit={handleAddWishlist} className="space-y-3 rounded-2xl bg-amber-50/70 p-4">
                 <div className="space-y-1">
                   <Label htmlFor="wish-title" className="text-xs font-semibold text-slate-700">
@@ -541,6 +630,7 @@ export function ParticipantDashboardPage() {
                   </Button>
                 </div>
               </form>
+              )}
             </Card.Content>
           </Card>
 
@@ -711,6 +801,135 @@ export function ParticipantDashboardPage() {
                 Close
               </Button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Edit Code Name Modal (Pre-Draw Only) */}
+      {editingCodeName && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="edit-codename-title"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs"
+          onClick={() => setEditingCodeName(false)}
+        >
+          <div
+            className="w-full max-w-md rounded-3xl border-2 border-white bg-white p-5 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-2">
+              <h2 id="edit-codename-title" className="text-xl font-bold text-slate-900">
+                Edit Your Code Name
+              </h2>
+              <Button
+                type="button"
+                isIconOnly
+                variant="ghost"
+                aria-label="Close edit code name modal"
+                onPress={() => setEditingCodeName(false)}
+                className="rounded-full text-slate-500 hover:bg-slate-100"
+              >
+                <X className="h-5 w-5" />
+              </Button>
+            </div>
+
+            <div className="mt-3 rounded-2xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+              <strong>Note:</strong> You can only change your Code Name <strong>before</strong> the Secret Santa draw starts. Once anyone draws, your Code Name will be locked for this exchange.
+            </div>
+
+            <form onSubmit={handleSaveCodeName} className="mt-4 space-y-4">
+              <div className="space-y-1.5">
+                <Label htmlFor="edit-codename-input" className="text-xs font-semibold text-slate-700">
+                  New Code Name
+                </Label>
+                <Input
+                  id="edit-codename-input"
+                  type="text"
+                  required
+                  minLength={2}
+                  maxLength={30}
+                  fullWidth
+                  value={codeNameInput}
+                  onChange={(e) => setCodeNameInput(e.target.value)}
+                  placeholder="e.g., FrostyPenguin, SecretElf"
+                  className="rounded-xl"
+                />
+              </div>
+
+              {codeNameError && (
+                <p role="alert" className="rounded-xl bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700">
+                  {codeNameError}
+                </p>
+              )}
+
+              <div className="flex flex-col-reverse gap-2 sm:flex-row">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  onPress={() => setEditingCodeName(false)}
+                  className="w-full rounded-2xl font-semibold sm:w-auto"
+                >
+                  Cancel
+                </Button>
+                <Button
+                  type="submit"
+                  variant="primary"
+                  fullWidth
+                  isDisabled={savingCodeName}
+                  className="rounded-2xl bg-gradient-to-r from-violet-600 to-fuchsia-600 font-bold text-white shadow-sm"
+                >
+                  {savingCodeName ? 'Saving...' : 'Save Code Name'}
+                </Button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Wishlist Added Confirmation Popup */}
+      {wishlistAddedNotice && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="wishlist-added-title"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs"
+          onClick={() => setWishlistAddedNotice(null)}
+        >
+          <div
+            className="w-full max-w-sm rounded-3xl border-2 border-white bg-white p-6 text-center shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-500 text-white shadow-md">
+              <CheckCircle2 className="h-6 w-6" />
+            </div>
+            <h2 id="wishlist-added-title" className="mt-3 text-xl font-bold text-slate-900">
+              Wishlist Added!
+            </h2>
+            <p className="mt-1.5 text-sm text-slate-600">
+              <strong>&ldquo;{wishlistAddedNotice.title}&rdquo;</strong> has been saved to your wishlist.
+            </p>
+            <div className="mt-3 rounded-2xl bg-violet-50 p-3 text-xs font-semibold text-violet-800">
+              {wishlistAddedNotice.remaining > 0 ? (
+                <>
+                  You now have <strong>{wishlistAddedNotice.count} of {MAX_WISHLISTS}</strong> wishlists.
+                  You can add <strong>{wishlistAddedNotice.remaining} more</strong>!
+                </>
+              ) : (
+                <>
+                  You now have <strong>{MAX_WISHLISTS} of {MAX_WISHLISTS}</strong> wishlists — you&apos;ve reached the maximum limit!
+                </>
+              )}
+            </div>
+            <Button
+              type="button"
+              variant="primary"
+              fullWidth
+              onPress={() => setWishlistAddedNotice(null)}
+              className="mt-4 rounded-2xl bg-gradient-to-r from-violet-600 to-fuchsia-600 font-bold text-white"
+            >
+              Got it!
+            </Button>
           </div>
         </div>
       )}

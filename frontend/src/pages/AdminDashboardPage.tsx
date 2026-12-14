@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { Button, Card, Chip, Input, Label, TextArea } from '@heroui/react';
-import { Calendar, CheckCircle2, Lock, Settings, Shuffle, Users } from 'lucide-react';
+import { Calendar, CheckCircle2, Images, Lock, Settings, Shuffle, Users } from 'lucide-react';
 import { AppShell } from '../components/AppShell';
 import { EventLocationInputs } from '../components/EventLocationFields';
 import { InviteSharePanel } from '../components/InviteSharePanel';
+import { VenuePhotoManager } from '../components/VenuePhotoManager';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../lib/api';
 import {
@@ -12,6 +13,7 @@ import {
   type CelebrationPreset,
   type GroupRecord,
   type MemberSummary,
+  type VenuePhoto,
 } from '../types';
 
 function toLocalDateTimeInput(iso: string): string {
@@ -29,6 +31,8 @@ export function AdminDashboardPage() {
   const [group, setGroup] = useState<GroupRecord | null>(null);
   const [inviteUrl, setInviteUrl] = useState('');
   const [members, setMembers] = useState<MemberSummary[]>([]);
+  const [venuePhotos, setVenuePhotos] = useState<VenuePhoto[]>([]);
+  const [maxVenuePhotos, setMaxVenuePhotos] = useState(10);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -49,7 +53,10 @@ export function AdminDashboardPage() {
   const loadGroup = useCallback(async () => {
     if (!groupId) return;
     try {
-      const res = await api.getGroupDetails(groupId);
+      const [res, photosRes] = await Promise.all([
+        api.getGroupDetails(groupId),
+        api.listVenuePhotos(groupId),
+      ]);
       if (res.role !== 'admin') {
         navigate(`/groups/${groupId}`, { replace: true });
         return;
@@ -57,6 +64,8 @@ export function AdminDashboardPage() {
       setGroup(res.group);
       setInviteUrl(res.inviteUrl);
       setMembers(res.members);
+      setVenuePhotos(photosRes.photos);
+      setMaxVenuePhotos(photosRes.maxPhotos);
 
       setName(res.group.name);
       setCelebrationType(res.group.celebrationType);
@@ -255,9 +264,6 @@ export function AdminDashboardPage() {
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
                         <span className="break-words font-semibold text-slate-900">{m.username}</span>
-                        <span className="break-words text-xs font-medium text-violet-600">
-                          (Code Name: {m.codeName})
-                        </span>
                         {m.role === 'admin' && (
                           <Chip size="sm" variant="soft" className="bg-amber-100 text-xs font-bold text-amber-800">
                             Admin
@@ -281,7 +287,8 @@ export function AdminDashboardPage() {
             </Card>
           </div>
 
-          {/* Right: Group Settings */}
+          {/* Right: Group Settings & Event Venue Photos */}
+          <div className="space-y-6">
           <Card className="h-fit rounded-3xl border-2 border-white bg-white/95 p-2 shadow-md shadow-rose-100/50 sm:p-3">
             <Card.Header>
               <Card.Title className="flex items-center gap-2 text-lg font-bold text-slate-900">
@@ -423,6 +430,27 @@ export function AdminDashboardPage() {
               </form>
             </Card.Content>
           </Card>
+
+          <Card className="h-fit rounded-3xl border-2 border-white bg-white/95 p-2 shadow-md shadow-amber-100/50 sm:p-3">
+            <Card.Header>
+              <Card.Title className="flex items-center gap-2 text-lg font-bold text-slate-900">
+                <Images className="h-5 w-5 text-violet-600" />
+                Event Venue Photos
+              </Card.Title>
+              <Card.Description className="text-xs text-slate-500">
+                Upload pictures of the event venue — participants will see them in a swipeable gallery.
+              </Card.Description>
+            </Card.Header>
+            <Card.Content>
+              <VenuePhotoManager
+                groupId={group.id}
+                photos={venuePhotos}
+                maxPhotos={maxVenuePhotos}
+                onPhotosChange={setVenuePhotos}
+              />
+            </Card.Content>
+          </Card>
+          </div>
         </div>
       </div>
     </AppShell>

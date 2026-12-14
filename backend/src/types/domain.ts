@@ -80,6 +80,15 @@ export interface WishlistItem {
   updatedAt: string;
 }
 
+export interface VenuePhoto {
+  id: string;
+  groupId: string;
+  imageDataUrl: string;
+  caption: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface DrawAssignment {
   giverUid: string;
   receiverUid: string;
